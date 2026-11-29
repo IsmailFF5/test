@@ -160,3 +160,54 @@ export function dwellStep<T>(d: Dwell<T>, value: T | null, now: number, holdMs =
   const done = progress >= 1
   return { ...d, progress, trigger: done && !d.fired, fired: d.fired || done }
 }
+
+/* ---------- Thumbs up / down (confirm or correct) ---------- */
+
+export type Thumb = 'up' | 'down'
+
+/**
+ * Thumbs up / down: the four fingers are folded, the thumb is extended,
+ * and its direction (base → tip) is clearly vertical in the image.
+ */
+export function thumbGesture(hand: Point[]): Thumb | null {
+  if (hand.length < 21) return null
+  const wrist = hand[WRIST]
+  const folded = FINGERS.every((f) => dist(wrist, hand[f.tip]) < dist(wrist, hand[f.pip]) * 1.12)
+  if (!folded) return null
+  const base = hand[2]
+  const tip = hand[THUMB.tip]
+  const palmWidth = dist(hand[INDEX_MCP], hand[PINKY_MCP])
+  const v = sub(tip, base)
+  const len = Math.hypot(v.x, v.y)
+  if (len < palmWidth * 0.6) return null
+  if (v.y < -0.6 * len) return 'up'
+  if (v.y > 0.6 * len) return 'down'
+  return null
+}
+
+/* ---------- Reading quality and smoothing ---------- */
+
+/** Size of the hand in the frame (0–1, largest side of its bounding box). */
+export function handSize(hand: Point[]): number {
+  if (!hand.length) return 0
+  const xs = hand.map((p) => p.x)
+  const ys = hand.map((p) => p.y)
+  return Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys))
+}
+
+/** Minimum hand size for a reliable reading; smaller means "come closer". */
+export const MIN_HAND_SIZE = 0.18
+
+/**
+ * Majority vote over the last frames: one misread frame cannot change the
+ * answer. Returns null until one value holds a clear majority.
+ */
+export function majority<T>(values: (T | null)[], minShare = 0.6): T | null {
+  if (!values.length) return null
+  const counts = new Map<T, number>()
+  for (const v of values) if (v !== null) counts.set(v, (counts.get(v) ?? 0) + 1)
+  let best: T | null = null
+  let n = 0
+  for (const [v, c] of counts) if (c > n) [best, n] = [v, c]
+  return n / values.length >= minShare ? best : null
+}

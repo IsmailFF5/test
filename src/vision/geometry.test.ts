@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { countFingers, dwellInit, dwellStep, touchedZone, type Point } from './geometry'
+import { countFingers, dwellInit, dwellStep, handSize, majority, thumbGesture, touchedZone, type Point } from './geometry'
 
 /** Synthetic upright hand: `up` lists which of the five fingers are raised. */
 function hand(up: [boolean, boolean, boolean, boolean, boolean]): Point[] {
@@ -98,5 +98,34 @@ describe('dwellStep', () => {
     d = dwellStep(d, 'head', 1000)
     expect(d.progress).toBe(0)
     expect(d.value).toBe('head')
+  })
+})
+
+describe('thumbGesture', () => {
+  /** Fist with the thumb pointing up or down. */
+  const thumb = (dir: 'up' | 'down') => {
+    const h = hand([false, false, false, false, false])
+    h[2] = { x: 0.42, y: 0.7 }
+    h[3] = { x: 0.42, y: dir === 'up' ? 0.6 : 0.8 }
+    h[4] = { x: 0.42, y: dir === 'up' ? 0.5 : 0.9 }
+    return h
+  }
+  it('detects thumbs up', () => expect(thumbGesture(thumb('up'))).toBe('up'))
+  it('detects thumbs down', () => expect(thumbGesture(thumb('down'))).toBe('down'))
+  it('ignores an open hand', () => expect(thumbGesture(hand([true, true, true, true, true]))).toBeNull())
+})
+
+describe('majority', () => {
+  it('ignores a single misread frame', () => {
+    expect(majority([3, 3, 3, 2, 3, 3, 3, 3, 3, 3])).toBe(3)
+  })
+  it('returns null without a clear majority', () => {
+    expect(majority([1, 2, 3, 1, 2, 3, null, null])).toBeNull()
+  })
+})
+
+describe('handSize', () => {
+  it('measures the largest side of the hand', () => {
+    expect(handSize(hand([true, true, true, true, true]))).toBeCloseTo(0.45, 2)
   })
 })
