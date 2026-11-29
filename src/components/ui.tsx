@@ -3,7 +3,8 @@ import { PATIENT_STEPS, type Step } from '../domain/flow'
 import { t } from '../domain/i18n'
 import type { Lang } from '../domain/types'
 import { tap } from '../lib/haptics'
-import { useIdle } from '../lib/useIdle'
+import { useIdleCount } from '../lib/useIdle'
+import { DemoHand } from './DemoHand'
 import { Badge } from './BodyMap'
 import { Icon } from './Icon'
 import { ArrowLeft, ArrowRight } from './lineIcons'
@@ -48,21 +49,26 @@ interface ShellProps {
   onNext: () => void
   onBack: () => void
   footerExtra?: ReactNode
+  /** Elements (data-demo ids) the demonstration hand taps on this step. */
+  demo: string[]
+  /** Whether the patient has answered; the demo only replays while unanswered. */
+  answered?: boolean
 }
 
 /**
  * Shared layout of the patient steps: question, answer area, big arrows.
- * When nothing happens for a few seconds and the step is not answered,
- * the elements to touch are highlighted with a moving hand (data-hint).
+ * The question is asked by showing: a hand demonstrates the action on the
+ * real screen when the step opens, and again after a few idle seconds.
  */
-export function StepShell({ step, lang, icon, help, children, canNext, onNext, onBack, footerExtra }: ShellProps) {
-  const idle = useIdle(4000, step)
+export function StepShell({ step, lang, icon, help, children, canNext, onNext, onBack, footerExtra, demo, answered = canNext }: ShellProps) {
+  const idleCount = useIdleCount(6000, step)
   return (
-    <section className={`flex min-h-[100dvh] flex-col bg-paper px-4 pb-4 pt-[max(0.75rem,env(safe-area-inset-top))] ${idle && !canNext ? 'hinting' : ''}`}>
+    <section className="flex min-h-[100dvh] flex-col bg-paper px-4 pb-4 pt-[max(0.75rem,env(safe-area-inset-top))]">
+      {!answered && <DemoHand targets={demo} playKey={idleCount} />}
       <PatientBar step={step} lang={lang} />
       <div className="mt-4 flex items-center gap-3 rounded-2xl bg-white p-3 shadow-card ring-1 ring-line animate-fadeIn">
-        <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-teal-light text-teal">{icon}</span>
-        <p className="text-[15px] leading-snug text-ink">{help}</p>
+        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-teal-light text-teal">{icon}</span>
+        <p className="text-[13px] leading-snug text-ink-soft">{help}</p>
       </div>
       <main className="flex flex-1 flex-col items-center justify-center py-4">{children}</main>
       {footerExtra}
@@ -105,7 +111,9 @@ export function PickCard({
   children,
   className = '',
   showLabel = true,
+  demoId,
 }: {
+  demoId?: string
   selected: boolean
   onClick: () => void
   label: string
@@ -116,7 +124,7 @@ export function PickCard({
   return (
     <button
       type="button"
-      data-hint
+      data-demo={demoId}
       aria-pressed={selected}
       aria-label={label}
       onClick={() => {

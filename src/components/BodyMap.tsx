@@ -4,7 +4,7 @@ import { t } from '../domain/i18n'
 import type { BodySide, BodyZoneId, Lang } from '../domain/types'
 import { tap } from '../lib/haptics'
 import { Icon, type IconName } from './Icon'
-import { CheckIcon, TurnIcon } from './lineIcons'
+import { CheckIcon } from './lineIcons'
 
 /**
  * Adult body outline with tappable zones. Front view faces the patient
@@ -30,6 +30,49 @@ const SHAPES = {
   leg: 'M63 244 Q82 253 98 251 L95 334 L91 422 Q90 432 81 432 Q72 432 72 422 L71 334 Q63 292 63 244 Z',
 }
 const MIRROR = 'translate(200 0) scale(-1 1)'
+
+/** Face on the front view, hair on the back view: tells the sides apart without words. */
+function HeadFeatures({ side, color = '#8FA19D' }: { side: BodySide; color?: string }) {
+  return side === 'front' ? (
+    <g fill={color} pointerEvents="none" aria-hidden>
+      <ellipse cx={92} cy={34} rx={2.6} ry={3} />
+      <ellipse cx={108} cy={34} rx={2.6} ry={3} />
+      <path d="M94 49 q6 4 12 0" stroke={color} strokeWidth={2} fill="none" strokeLinecap="round" />
+    </g>
+  ) : (
+    <path d="M79 30 C79 14 90 10 100 10 C110 10 121 14 121 30 C116 22 108 19 100 19 C92 19 84 22 79 30Z" fill={color} opacity={0.6} pointerEvents="none" aria-hidden />
+  )
+}
+
+/** Two small figures to switch between front and back. */
+function SideSwitch({ side, setSide, lang }: { side: BodySide; setSide: (s: BodySide) => void; lang: Lang }) {
+  return (
+    <div className="absolute bottom-0 right-0 flex flex-col gap-2" role="radiogroup" aria-label={`${t('front', lang)} / ${t('backSide', lang)}`}>
+      {(['front', 'back'] as BodySide[]).map((s) => (
+        <button
+          key={s}
+          type="button"
+          role="radio"
+          aria-checked={side === s}
+          aria-label={t(s === 'front' ? 'front' : 'backSide', lang)}
+          onClick={() => {
+            tap()
+            setSide(s)
+          }}
+          className={`flex h-[72px] w-14 items-center justify-center rounded-xl bg-white shadow-card transition active:scale-95 ${
+            side === s ? 'ring-[3px] ring-teal' : 'ring-1 ring-line opacity-70'
+          }`}
+        >
+          <svg viewBox="60 4 80 170" width={36} height={64} aria-hidden>
+            <path d={SHAPES.head} fill={IDLE} stroke={LINE} strokeWidth={3} />
+            <path d={s === 'front' ? SHAPES.chest : SHAPES.upperBack} fill={IDLE} stroke={LINE} strokeWidth={3} />
+            <HeadFeatures side={s} color="#1C2422" />
+          </svg>
+        </button>
+      ))}
+    </div>
+  )
+}
 
 function Zone({
   id,
@@ -58,6 +101,7 @@ function Zone({
       transform={transform}
       role="button"
       tabIndex={0}
+      data-demo={id}
       aria-pressed={on}
       aria-label={ZONES[id].label[lang]}
       onClick={onTap}
@@ -128,20 +172,10 @@ export function BodyMap({ selected, onToggle, lang }: Props) {
             )
           }}
         />
+        <HeadFeatures side={side} color={headOn ? '#fff' : '#8FA19D'} />
       </svg>
 
-      <button
-        type="button"
-        onClick={() => setSide((s) => (s === 'front' ? 'back' : 'front'))}
-        className="absolute bottom-0 right-0 flex flex-col items-center gap-1 rounded-2xl bg-white px-3 py-2 text-teal shadow-card ring-1 ring-line active:scale-95"
-        aria-label={side === 'front' ? t('backSide', lang) : t('front', lang)}
-      >
-        <TurnIcon size={30} />
-        <svg viewBox="0 0 200 440" width={18} height={40} aria-hidden>
-          <path d={SHAPES.head} fill="currentColor" opacity={0.25} />
-          <path d={side === 'front' ? SHAPES.upperBack : SHAPES.chest} fill="currentColor" opacity={0.25} />
-        </svg>
-      </button>
+      <SideSwitch side={side} setSide={setSide} lang={lang} />
 
       {headOpen && <HeadPanel selected={selected} onToggle={onToggle} lang={lang} onClose={() => setHeadOpen(false)} />}
     </div>

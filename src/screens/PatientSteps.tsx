@@ -4,7 +4,9 @@ import { CameraSheet, HandButton } from '../components/CameraSheet'
 import { Icon } from '../components/Icon'
 import { SYMPTOM_ICONS } from '../components/symptomIcons'
 import { CheckIcon, CrossIcon, MoonIcon, SunIcon } from '../components/lineIcons'
+import { DemoHand } from '../components/DemoHand'
 import { PatientBar, PickCard, StepShell } from '../components/ui'
+import { useIdleCount } from '../lib/useIdle'
 import {
   DURATION_DAYS,
   DURATIONS,
@@ -40,7 +42,7 @@ const backZones = (zones: string[]) => zones.some((z) => z === 'upperBack' || z 
 export function WhereStep(p: Props) {
   const { state, dispatch, lang } = p
   return (
-    <StepShell {...nav(p)} icon={<Icon name="hand-symptom" size={48} />} help={t('helpWhere', lang)}>
+    <StepShell {...nav(p)} icon={<Icon name="hand-symptom" size={44} />} help={t('helpWhere', lang)} demo={['lowerBelly', 'chest']}>
       <BodyMap selected={state.consultation.zones} onToggle={(zone) => dispatch({ type: 'toggleZone', zone })} lang={lang} />
     </StepShell>
   )
@@ -67,8 +69,9 @@ export function PainStep(p: Props) {
   return (
     <StepShell
       {...nav(p)}
-      icon={<Icon name="pain" size={46} />}
+      icon={<Icon name="pain" size={42} />}
       help={t('helpPain', lang)}
+      demo={['pain-1', 'pain-3', 'pain-5']}
       footerExtra={
         <div className="mb-3 flex justify-center">
           <HandButton lang={lang} onClick={() => setCam(true)} />
@@ -90,7 +93,7 @@ export function PainStep(p: Props) {
               <button
                 key={l}
                 type="button"
-                data-hint
+                data-demo={`pain-${l}`}
                 aria-pressed={on}
                 aria-label={`${l}/5 · ${PAIN[l][lang]}`}
                 onClick={() => {
@@ -162,8 +165,9 @@ export function DurationStep(p: Props) {
   return (
     <StepShell
       {...nav(p)}
-      icon={<Icon name="calendar" size={46} />}
+      icon={<Icon name="calendar" size={42} />}
       help={t('helpDuration', lang)}
+      demo={['day-3']}
       footerExtra={
         <div className="mb-3 flex justify-center">
           <HandButton lang={lang} onClick={() => setCam(true)} />
@@ -176,7 +180,7 @@ export function DurationStep(p: Props) {
             <button
               key={days}
               type="button"
-              data-hint
+              data-demo={`day-${days}`}
               aria-label={DURATIONS[id][lang]}
               aria-pressed={duration === id && fill === days}
               onClick={() => {
@@ -237,13 +241,14 @@ export function SymptomsStep(p: Props) {
   const { state, dispatch, lang } = p
   const symptoms = state.consultation.symptoms
   return (
-    <StepShell {...nav(p)} icon={<Icon name="fever" size={46} />} help={t('helpSymptoms', lang)}>
+    <StepShell {...nav(p)} icon={<Icon name="fever" size={42} />} help={t('helpSymptoms', lang)} demo={['sym-cough', 'sym-fever']} answered={symptoms.length > 0}>
       <div className="grid w-full max-w-sm grid-cols-3 gap-2.5">
         {SYMPTOM_ORDER.map((s) => (
           <PickCard
             key={s}
             selected={symptoms.includes(s)}
             label={SYMPTOMS[s][lang]}
+            demoId={`sym-${s}`}
             onClick={() => dispatch({ type: 'toggleSymptom', symptom: s })}
             className="h-[118px]"
           >
@@ -259,6 +264,7 @@ export function SymptomsStep(p: Props) {
 
 export function ConfirmStep({ state, dispatch, lang }: Props) {
   const [cam, setCam] = useState(false)
+  const idle = useIdleCount(6000, 'confirm')
   const c = state.consultation
   const yes = () => {
     tap()
@@ -271,8 +277,9 @@ export function ConfirmStep({ state, dispatch, lang }: Props) {
   const showFront = !backZones(c.zones) || c.zones.some((z) => z !== 'upperBack' && z !== 'lowerBack')
   return (
     <section className="flex min-h-[100dvh] flex-col bg-paper px-4 pb-4 pt-[max(0.75rem,env(safe-area-inset-top))]">
+      <DemoHand targets={['confirm-yes']} playKey={idle} />
       <PatientBar step="confirm" lang={lang} />
-      <div className="mt-4 rounded-2xl bg-white p-3 text-[15px] leading-snug shadow-card ring-1 ring-line">{t('helpConfirm', lang)}</div>
+      <div className="mt-4 rounded-2xl bg-white p-3 text-[13px] leading-snug text-ink-soft shadow-card ring-1 ring-line">{t('helpConfirm', lang)}</div>
 
       <main className="flex flex-1 flex-col items-center justify-center gap-4 py-4">
         <div className="flex w-full max-w-sm items-center gap-4 rounded-2xl bg-white p-4 shadow-card ring-1 ring-line animate-fadeIn">
@@ -316,7 +323,7 @@ export function ConfirmStep({ state, dispatch, lang }: Props) {
         <button type="button" onClick={no} aria-label={t('no', lang)} className="flex h-20 flex-1 items-center justify-center rounded-2xl bg-white text-alert shadow-card ring-2 ring-alert/40 active:scale-95">
           <CrossIcon size={44} />
         </button>
-        <button type="button" onClick={yes} aria-label={t('yes', lang)} className="flex h-20 flex-[1.5] items-center justify-center rounded-2xl bg-teal text-white shadow-card active:scale-95">
+        <button type="button" data-demo="confirm-yes" onClick={yes} aria-label={t('yes', lang)} className="flex h-20 flex-[1.5] items-center justify-center rounded-2xl bg-teal text-white shadow-card active:scale-95">
           <CheckIcon size={50} />
         </button>
       </footer>
