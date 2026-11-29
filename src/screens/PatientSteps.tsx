@@ -1,22 +1,23 @@
-import { useCallback, useState, type Dispatch } from 'react'
+import { useState, type Dispatch } from 'react'
 import { BodyMap, BodyThumb } from '../components/BodyMap'
-import { CameraPanel } from '../components/CameraPanel'
+import { CameraSheet, HandButton } from '../components/CameraSheet'
+import { Icon } from '../components/Icon'
+import { SYMPTOM_ICONS } from '../components/symptomIcons'
+import { CheckIcon, CrossIcon, MoonIcon, SunIcon } from '../components/lineIcons'
+import { PatientBar, PickCard, StepShell } from '../components/ui'
 import {
-  CheckIcon,
-  CrossIcon,
-  DurationPictogram,
-  PainFace,
-  PointerHand,
-  Sun,
-  SymptomPictogram,
-} from '../components/pictograms'
-import { PAIN_COLORS } from '../components/colors'
-import { PickCard, Progress, Question, StepShell } from '../components/ui'
-import { tap } from '../lib/haptics'
-import { WatchMe } from '../components/WatchMe'
-import { DURATION_ORDER, DURATIONS, PAIN, SYMPTOM_ORDER, SYMPTOMS } from '../domain/catalog'
+  DURATION_DAYS,
+  DURATIONS,
+  durationFromFingers,
+  PAIN,
+  SYMPTOM_ORDER,
+  SYMPTOMS,
+} from '../domain/catalog'
 import { canAdvance, type FlowAction, type FlowState } from '../domain/flow'
-import type { BodyZoneId, DurationId, Lang, PainLevel } from '../domain/types'
+import { t } from '../domain/i18n'
+import type { DurationId, Lang, PainLevel } from '../domain/types'
+import { tap } from '../lib/haptics'
+import type { ReadValue } from '../vision/useHandReader'
 
 interface Props {
   state: FlowState
@@ -24,220 +25,229 @@ interface Props {
   lang: Lang
 }
 
-const nav = (state: FlowState, dispatch: Dispatch<FlowAction>) => ({
+const nav = ({ state, dispatch, lang }: Props) => ({
   step: state.step,
+  lang,
   canNext: canAdvance(state),
   onNext: () => dispatch({ type: 'next' }),
   onBack: () => dispatch({ type: 'back' }),
 })
 
+const backZones = (zones: string[]) => zones.some((z) => z === 'upperBack' || z === 'lowerBack')
+
 /* ---------- 1. Where does it hurt? ---------- */
 
-export function WhereStep({ state, dispatch, lang }: Props) {
-  const [cam, setCam] = useState(false)
-  const [hover, setHover] = useState<BodyZoneId | null>(null)
-  const zones = state.consultation.zones
-  const onZone = useCallback(
-    (zone: BodyZoneId) => {
-      if (!zones.includes(zone)) dispatch({ type: 'toggleZone', zone })
-    },
-    [zones, dispatch],
-  )
+export function WhereStep(p: Props) {
+  const { state, dispatch, lang } = p
   return (
-    <StepShell
-      {...nav(state, dispatch)}
-      question={
-        <Question>
-          <div className="relative">
-            <BodyThumb zones={['lowerBelly']} size={64} />
-            <span className="absolute -right-4 top-6 animate-[bob_1.6s_ease-in-out_infinite]">
-              <PointerHand size={30} />
-            </span>
-          </div>
-        </Question>
-      }
-      helper={
-        <WatchMe
-          id="where"
-          target={{ x: 50, y: 55 }}
-          scene={<BodyThumb zones={['lowerBelly']} size={200} />}
-        />
-      }
-    >
-      <div className="relative flex w-full max-w-sm items-start justify-center">
-        <BodyMap
-          selected={zones}
-          onToggle={(zone) => {
-            tap()
-            dispatch({ type: 'toggleZone', zone })
-          }}
-          lang={lang}
-          hover={hover}
-        />
-      </div>
-      <div className="mt-2">
-        <CameraPanel mode="touch" on={cam} onToggle={() => setCam((c) => !c)} onZone={onZone} onHover={setHover} />
-      </div>
+    <StepShell {...nav(p)} icon={<Icon name="hand-symptom" size={48} />} help={t('helpWhere', lang)}>
+      <BodyMap selected={state.consultation.zones} onToggle={(zone) => dispatch({ type: 'toggleZone', zone })} lang={lang} />
     </StepShell>
   )
 }
 
 /* ---------- 2. How much does it hurt? ---------- */
 
-const LEVELS: PainLevel[] = [1, 2, 3, 4, 5]
+const LEVELS: PainLevel[] = [5, 4, 3, 2, 1]
 
-export function PainStep({ state, dispatch, lang }: Props) {
+/** Small pips that match the number of fingers to show for each level. */
+const Pips = ({ n, className = '' }: { n: number; className?: string }) => (
+  <span className={`flex gap-[3px] ${className}`} aria-hidden>
+    {Array.from({ length: n }, (_, i) => (
+      <span key={i} className="h-3.5 w-1.5 rounded-full bg-current" />
+    ))}
+  </span>
+)
+
+export function PainStep(p: Props) {
+  const { state, dispatch, lang } = p
   const [cam, setCam] = useState(false)
-  const pain = state.consultation.pain
+  const c = state.consultation
+  const pain = c.pain
   return (
     <StepShell
-      {...nav(state, dispatch)}
-      question={
-        <Question>
-          <PainFace level={3} size={56} />
-        </Question>
-      }
-      helper={
-        <WatchMe
-          id="pain"
-          target={{ x: 68, y: 50 }}
-          scene={
-            <div className="flex gap-1.5">
-              {LEVELS.map((l) => (
-                <PainFace key={l} level={l} size={44} />
-              ))}
-            </div>
-          }
-        />
+      {...nav(p)}
+      icon={<Icon name="pain" size={46} />}
+      help={t('helpPain', lang)}
+      footerExtra={
+        <div className="mb-3 flex justify-center">
+          <HandButton lang={lang} onClick={() => setCam(true)} />
+        </div>
       }
     >
-      <div className="flex w-full max-w-md items-end justify-between gap-1.5">
-        {LEVELS.map((l) => (
-          <button
-            key={l}
-            type="button"
-            aria-pressed={pain === l}
-            aria-label={`${l}/5 · ${PAIN[l][lang]}`}
-            onClick={() => {
-              tap()
-              dispatch({ type: 'setPain', pain: l })
-            }}
-            className={`flex flex-1 flex-col items-center gap-2 rounded-3xl p-1.5 transition active:scale-95 ${
-              pain === l ? 'bg-white shadow-lg ring-4 ring-teal animate-pop' : pain ? 'opacity-45' : ''
-            }`}
-          >
-            <PainFace level={l} size={pain === l ? 68 : 58} />
-            {/* Bars grow with intensity: magnitude is visible without numbers */}
-            <span className="w-4/5 rounded-full" style={{ height: 14 + l * 16, background: PAIN_COLORS[l] }} />
-            {/* Fingers, matching the camera gesture */}
-            <span className="flex gap-0.5" aria-hidden>
-              {Array.from({ length: l }, (_, i) => (
-                <span key={i} className="h-3 w-1.5 rounded-full bg-ink/60" />
-              ))}
-            </span>
-          </button>
-        ))}
+      <div className="flex w-full max-w-sm items-center gap-4">
+        {/* The patient's own pain zone glows stronger as the level rises. */}
+        <div className="flex w-[40%] justify-center gap-1">
+          {!backZones(c.zones) || c.zones.some((z) => z !== 'upperBack' && z !== 'lowerBack') ? (
+            <BodyThumb zones={c.zones} height={250} intensity={pain ? pain / 5 : 0.15} />
+          ) : null}
+          {backZones(c.zones) && <BodyThumb zones={c.zones} height={250} side="back" intensity={pain ? pain / 5 : 0.15} />}
+        </div>
+        <div className="flex flex-1 flex-col gap-2">
+          {LEVELS.map((l) => {
+            const on = pain === l
+            return (
+              <button
+                key={l}
+                type="button"
+                data-hint
+                aria-pressed={on}
+                aria-label={`${l}/5 · ${PAIN[l][lang]}`}
+                onClick={() => {
+                  tap()
+                  dispatch({ type: 'setPain', pain: l })
+                }}
+                className={`relative flex h-14 items-center gap-3 rounded-xl bg-white px-3 shadow-card transition active:scale-[.98] ${
+                  on ? 'ring-[3px] ring-ink' : 'ring-1 ring-line'
+                }`}
+              >
+                <span className={`h-6 rounded-full bg-pain-${l}`} style={{ width: `${20 + l * 14}%` }} />
+                <Pips n={l} className="ml-auto text-ink-soft" />
+              </button>
+            )
+          })}
+        </div>
       </div>
-      <div className="mt-6">
-        <CameraPanel
+      {cam && (
+        <CameraSheet
           mode="fingers"
-          on={cam}
-          onToggle={() => setCam((c) => !c)}
-          onNumber={(n) => dispatch({ type: 'setPain', pain: Math.min(5, Math.max(1, n)) as PainLevel })}
+          lang={lang}
+          onClose={() => setCam(false)}
+          onResult={(v: ReadValue) => {
+            if (typeof v === 'number') dispatch({ type: 'setPain', pain: Math.min(5, Math.max(1, v)) as PainLevel })
+            setCam(false)
+          }}
         />
-      </div>
+      )}
     </StepShell>
   )
 }
 
 /* ---------- 3. Since when? ---------- */
 
-const fingersToDuration = (n: number): DurationId => (n <= 1 ? 'd1' : n === 2 ? 'd2' : 'd3')
+/** Seven days, oldest on the left, today on the right. Tapping a day = "since that day". */
+const STRIP: { days: number; id: DurationId }[] = [
+  { days: 7, id: 'week' },
+  { days: 6, id: 'd5' },
+  { days: 5, id: 'd5' },
+  { days: 4, id: 'd5' },
+  { days: 3, id: 'd3' },
+  { days: 2, id: 'd2' },
+  { days: 1, id: 'today' },
+]
 
-export function DurationStep({ state, dispatch, lang }: Props) {
+export function DayCell({ filled, start, today, size = 'lg' }: { filled: boolean; start?: boolean; today?: boolean; size?: 'lg' | 'sm' }) {
+  const lg = size === 'lg'
+  return (
+    <span
+      className={`flex flex-col items-center justify-center rounded-lg ${lg ? 'h-20 gap-1' : 'h-8 w-5 gap-0'} ${
+        filled ? (start ? 'bg-teal text-white' : 'bg-teal-light text-teal') : 'bg-white text-ink-soft/60'
+      } ${today && lg ? 'ring-2 ring-ink' : ''}`}
+    >
+      <SunIcon size={lg ? 20 : 10} />
+      <MoonIcon size={lg ? 16 : 8} />
+    </span>
+  )
+}
+
+export function DurationStep(p: Props) {
+  const { state, dispatch, lang } = p
   const [cam, setCam] = useState(false)
   const duration = state.consultation.duration
+  const filled = duration ? DURATION_DAYS[duration] : 0
+  // For 4–6 days the strip fills from the day that was tapped.
+  const [tapped, setTapped] = useState<number | null>(null)
+  const fill = duration === 'd5' && tapped ? tapped : filled
+
   return (
     <StepShell
-      {...nav(state, dispatch)}
-      question={
-        <Question>
-          <Sun size={40} />
-          <Sun size={40} />
-        </Question>
-      }
-      helper={
-        <WatchMe
-          id="duration"
-          target={{ x: 50, y: 50 }}
-          scene={
-            <div className="rounded-3xl bg-white p-4 shadow ring-1 ring-teal/15">
-              <DurationPictogram id="d3" />
-            </div>
-          }
-        />
+      {...nav(p)}
+      icon={<Icon name="calendar" size={46} />}
+      help={t('helpDuration', lang)}
+      footerExtra={
+        <div className="mb-3 flex justify-center">
+          <HandButton lang={lang} onClick={() => setCam(true)} />
+        </div>
       }
     >
-      <div className="grid w-full max-w-sm grid-cols-2 gap-4">
-        {DURATION_ORDER.map((d) => (
-          <PickCard
-            key={d}
-            selected={duration === d}
-            label={DURATIONS[d][lang]}
-            onClick={() => dispatch({ type: 'setDuration', duration: d })}
-            className={`h-28 ${d === 'week' || d === 'month' ? 'bg-night/5' : ''}`}
-          >
-            <DurationPictogram id={d} />
-          </PickCard>
-        ))}
+      <div className="flex w-full max-w-sm flex-col gap-4">
+        <div className="grid grid-cols-7 gap-1.5 rounded-2xl bg-white p-2 shadow-card ring-1 ring-line">
+          {STRIP.map(({ days, id }) => (
+            <button
+              key={days}
+              type="button"
+              data-hint
+              aria-label={DURATIONS[id][lang]}
+              aria-pressed={duration === id && fill === days}
+              onClick={() => {
+                tap()
+                setTapped(days)
+                dispatch({ type: 'setDuration', duration: id })
+              }}
+              className="relative active:scale-95"
+            >
+              <DayCell filled={days <= fill} start={days === Math.min(fill, 7)} today={days === 1} />
+            </button>
+          ))}
+        </div>
+        <div className="flex justify-end pr-2 text-ink-soft" aria-hidden>
+          <span className="h-0 w-0 border-x-8 border-b-[10px] border-x-transparent border-b-ink" />
+        </div>
+
+        <PickCard
+          selected={duration === 'month'}
+          label={DURATIONS.month[lang]}
+          onClick={() => {
+            setTapped(null)
+            dispatch({ type: 'setDuration', duration: 'month' })
+          }}
+          className="h-20 !flex-row gap-3"
+          showLabel={false}
+        >
+          <span className="grid grid-cols-6 gap-0.5" aria-hidden>
+            {Array.from({ length: 18 }, (_, i) => (
+              <span key={i} className={`h-3 w-3 rounded-[3px] ${duration === 'month' ? 'bg-teal' : 'bg-line'}`} />
+            ))}
+          </span>
+          <Icon name="calendar" size={40} />
+          <span className="text-sm text-ink-soft">{DURATIONS.month[lang]}</span>
+        </PickCard>
       </div>
-      <div className="mt-5">
-        <CameraPanel
+      {cam && (
+        <CameraSheet
           mode="fingers"
-          on={cam}
-          onToggle={() => setCam((c) => !c)}
-          onNumber={(n) => dispatch({ type: 'setDuration', duration: fingersToDuration(n) })}
+          lang={lang}
+          onClose={() => setCam(false)}
+          onResult={(v) => {
+            if (typeof v === 'number') {
+              setTapped(Math.min(v, 6))
+              dispatch({ type: 'setDuration', duration: durationFromFingers(v) })
+            }
+            setCam(false)
+          }}
         />
-      </div>
+      )}
     </StepShell>
   )
 }
 
 /* ---------- 4. Anything else? ---------- */
 
-export function SymptomsStep({ state, dispatch, lang }: Props) {
+export function SymptomsStep(p: Props) {
+  const { state, dispatch, lang } = p
   const symptoms = state.consultation.symptoms
   return (
-    <StepShell
-      {...nav(state, dispatch)}
-      question={
-        <Question>
-          <SymptomPictogram id="fever" size={52} />
-          <SymptomPictogram id="cough" size={52} />
-        </Question>
-      }
-      helper={
-        <WatchMe
-          id="symptoms"
-          target={{ x: 50, y: 50 }}
-          scene={
-            <div className="rounded-3xl bg-white p-3 shadow ring-1 ring-teal/15">
-              <SymptomPictogram id="cough" size={110} />
-            </div>
-          }
-        />
-      }
-    >
-      <div className="grid w-full max-w-sm grid-cols-2 gap-3">
+    <StepShell {...nav(p)} icon={<Icon name="fever" size={46} />} help={t('helpSymptoms', lang)}>
+      <div className="grid w-full max-w-sm grid-cols-3 gap-2.5">
         {SYMPTOM_ORDER.map((s) => (
           <PickCard
             key={s}
             selected={symptoms.includes(s)}
             label={SYMPTOMS[s][lang]}
             onClick={() => dispatch({ type: 'toggleSymptom', symptom: s })}
-            className="h-32"
+            className="h-[118px]"
           >
-            <SymptomPictogram id={s} size={92} />
+            <Icon name={SYMPTOM_ICONS[s]} size={60} />
           </PickCard>
         ))}
       </div>
@@ -247,79 +257,81 @@ export function SymptomsStep({ state, dispatch, lang }: Props) {
 
 /* ---------- 5. Is this right? ---------- */
 
-export function ConfirmStep({ state, dispatch }: Props) {
+export function ConfirmStep({ state, dispatch, lang }: Props) {
+  const [cam, setCam] = useState(false)
   const c = state.consultation
-  const back = c.zones.some((z) => z === 'upperBack' || z === 'lowerBack')
-  const front = c.zones.some((z) => z !== 'upperBack' && z !== 'lowerBack')
-  // The recap replays the patient's answers one by one, like a short film.
-  const item = (i: number) => ({ className: 'animate-fadeUp', style: { animationDelay: `${i * 350}ms` } })
+  const yes = () => {
+    tap()
+    dispatch({ type: 'confirm', at: Date.now() })
+  }
+  const no = () => {
+    tap()
+    dispatch({ type: 'goTo', step: 'where' })
+  }
+  const showFront = !backZones(c.zones) || c.zones.some((z) => z !== 'upperBack' && z !== 'lowerBack')
   return (
-    <section className="flex min-h-[100dvh] flex-col px-4 pb-4 pt-[max(1rem,env(safe-area-inset-top))]">
-      <header className="flex items-center justify-between">
-        <Progress step="confirm" />
-        <WatchMe
-          id="confirm"
-          target={{ x: 50, y: 50 }}
-          scene={
-            <span className="flex h-28 w-28 items-center justify-center rounded-full bg-pain-1 text-white">
-              <CheckIcon size={64} />
-            </span>
-          }
-        />
-      </header>
+    <section className="flex min-h-[100dvh] flex-col bg-paper px-4 pb-4 pt-[max(0.75rem,env(safe-area-inset-top))]">
+      <PatientBar step="confirm" lang={lang} />
+      <div className="mt-4 rounded-2xl bg-white p-3 text-[15px] leading-snug shadow-card ring-1 ring-line">{t('helpConfirm', lang)}</div>
 
-      <main className="flex flex-1 flex-col items-center justify-center gap-5 py-6">
-        <div className="flex flex-wrap items-center justify-center gap-4 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-teal/10">
-          <div {...item(0)} className="flex animate-fadeUp gap-1">
-            {(front || !back) && <BodyThumb zones={c.zones} size={150} />}
-            {back && <BodyThumb zones={c.zones} size={150} side="back" />}
+      <main className="flex flex-1 flex-col items-center justify-center gap-4 py-4">
+        <div className="flex w-full max-w-sm items-center gap-4 rounded-2xl bg-white p-4 shadow-card ring-1 ring-line animate-fadeIn">
+          <div className="flex gap-1">
+            {showFront && <BodyThumb zones={c.zones} height={170} intensity={(c.pain ?? 3) / 5} />}
+            {backZones(c.zones) && <BodyThumb zones={c.zones} height={170} side="back" intensity={(c.pain ?? 3) / 5} />}
           </div>
-          {c.pain && (
-            <div {...item(1)}>
-              <PainFace level={c.pain} size={84} />
-            </div>
-          )}
-          {c.duration && (
-            <div {...item(2)}>
-              <DurationPictogram id={c.duration} />
-            </div>
-          )}
+          <div className="flex flex-1 flex-col gap-4">
+            {c.pain && (
+              <div className="flex items-center gap-2" aria-label={`${c.pain}/5`}>
+                <span className={`h-5 rounded-full bg-pain-${c.pain}`} style={{ width: `${20 + c.pain * 14}%` }} />
+                <Pips n={c.pain} className="text-ink-soft" />
+              </div>
+            )}
+            {c.duration && (
+              <div className="flex gap-0.5" aria-label={DURATIONS[c.duration][lang]}>
+                {c.duration === 'month' ? (
+                  <Icon name="calendar" size={34} />
+                ) : (
+                  Array.from({ length: 7 }, (_, i) => <DayCell key={i} size="sm" filled={7 - i <= DURATION_DAYS[c.duration!]} />)
+                )}
+              </div>
+            )}
+          </div>
         </div>
         {c.symptoms.length > 0 && (
-          <div className="flex flex-wrap justify-center gap-2">
-            {c.symptoms.map((s, i) => (
-              <div key={s} {...item(3 + i)} className="animate-fadeUp rounded-2xl bg-white p-1 shadow-sm">
-                <SymptomPictogram id={s} size={64} />
-              </div>
+          <div className="flex max-w-sm flex-wrap justify-center gap-2">
+            {c.symptoms.map((s) => (
+              <span key={s} className="rounded-xl bg-white p-1.5 shadow-card ring-1 ring-line" aria-label={SYMPTOMS[s][lang]}>
+                <Icon name={SYMPTOM_ICONS[s]} size={44} />
+              </span>
             ))}
           </div>
         )}
       </main>
 
-      <footer className="flex gap-4 pb-[env(safe-area-inset-bottom)]">
-        <button
-          type="button"
-          aria-label="No, change my answers"
-          onClick={() => {
-            tap()
-            dispatch({ type: 'goTo', step: 'where' })
-          }}
-          className="flex h-24 flex-1 items-center justify-center rounded-3xl bg-pain-5 text-white shadow-lg active:scale-95"
-        >
-          <CrossIcon size={52} />
+      <div className="mb-3 flex justify-center">
+        <HandButton lang={lang} thumbs onClick={() => setCam(true)} />
+      </div>
+      <footer className="flex gap-3 pb-[env(safe-area-inset-bottom)]">
+        <button type="button" onClick={no} aria-label={t('no', lang)} className="flex h-20 flex-1 items-center justify-center rounded-2xl bg-white text-alert shadow-card ring-2 ring-alert/40 active:scale-95">
+          <CrossIcon size={44} />
         </button>
-        <button
-          type="button"
-          aria-label="Yes, this is right"
-          onClick={() => {
-            tap()
-            dispatch({ type: 'confirm', at: Date.now() })
-          }}
-          className="ready-glow flex h-24 flex-[1.4] items-center justify-center rounded-3xl bg-pain-1 text-white shadow-lg active:scale-95"
-        >
-          <CheckIcon size={60} />
+        <button type="button" onClick={yes} aria-label={t('yes', lang)} className="flex h-20 flex-[1.5] items-center justify-center rounded-2xl bg-teal text-white shadow-card active:scale-95">
+          <CheckIcon size={50} />
         </button>
       </footer>
+      {cam && (
+        <CameraSheet
+          mode="thumbs"
+          lang={lang}
+          onClose={() => setCam(false)}
+          onResult={(v) => {
+            setCam(false)
+            if (v === 'up') yes()
+            else if (v === 'down') no()
+          }}
+        />
+      )}
     </section>
   )
 }

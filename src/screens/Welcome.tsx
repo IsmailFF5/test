@@ -1,41 +1,65 @@
-import { ArrowIcon, LockIcon } from '../components/pictograms'
+import { Icon } from '../components/Icon'
+import { ArrowRight, LockIcon } from '../components/lineIcons'
+import { t } from '../domain/i18n'
+import type { Lang } from '../domain/types'
 import { tap } from '../lib/haptics'
 
-/** Start screen: one animated button, no menus, nothing to read. */
-export function Welcome({ onStart }: { onStart: () => void }) {
+function LangPicker({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) {
+  const opts: [Lang, string][] = [
+    ['en', 'EN'],
+    ['fr', 'FR'],
+    ['ar', 'ع'],
+  ]
   return (
-    <section className="flex min-h-[100dvh] flex-col items-center justify-between px-6 pb-8 pt-[max(1.5rem,env(safe-area-inset-top))]">
-      <header className="flex w-full items-center justify-between">
-        <span className="text-xl font-bold text-teal">SignBridge</span>
-        <span className="flex items-center gap-1 rounded-full bg-teal/10 px-3 py-1 text-xs font-bold text-teal">
-          <LockIcon size={12} /> offline · on-device
+    <div className="flex rounded-full bg-white p-0.5 shadow-card ring-1 ring-line" role="radiogroup" aria-label="Language">
+      {opts.map(([l, label]) => (
+        <button
+          key={l}
+          type="button"
+          role="radio"
+          aria-checked={lang === l}
+          onClick={() => setLang(l)}
+          className={`h-8 min-w-9 rounded-full px-2 text-sm font-bold ${lang === l ? 'bg-teal text-white' : 'text-teal'}`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** Start screen: what the app is, for whom, and one clear button. */
+export function Welcome({ lang, setLang, onStart }: { lang: Lang; setLang: (l: Lang) => void; onStart: () => void }) {
+  return (
+    <section dir={lang === 'ar' ? 'rtl' : 'ltr'} className="flex min-h-[100dvh] flex-col bg-paper px-6 pb-8 pt-[max(1rem,env(safe-area-inset-top))]">
+      <header className="flex items-center justify-between">
+        <span className="flex items-center gap-2 text-lg font-bold text-teal">
+          <img src="/favicon.svg" alt="" className="h-8 w-8" />
+          SignBridge
         </span>
+        <LangPicker lang={lang} setLang={setLang} />
       </header>
 
-      {/* Patient waving to a doctor, joined by the bridge from the logo */}
-      <svg viewBox="0 0 300 200" className="w-full max-w-sm" aria-hidden>
-        <path d="M40 150 q110 -120 220 0" fill="none" stroke="#0F5E59" strokeWidth={10} strokeLinecap="round" strokeDasharray="14 12" className="anim-dash" />
-        <g>
-          <circle cx={60} cy={110} r={26} fill="#E7B48F" />
-          <circle cx={52} cy={106} r={3} fill="#1B1F1E" />
-          <circle cx={68} cy={106} r={3} fill="#1B1F1E" />
-          <path d="M52 118 q8 6 16 0" stroke="#1B1F1E" strokeWidth={3} fill="none" strokeLinecap="round" />
-          <path d="M28 190 q32 -70 64 0z" fill="#5B7DB1" />
-          <g className="anim-wave" style={{ transformOrigin: '92px 150px' }}>
-            <path d="M88 150 l22 -38" stroke="#E7B48F" strokeWidth={10} strokeLinecap="round" />
-            <circle cx={112} cy={108} r={8} fill="#E7B48F" />
-          </g>
-        </g>
-        <g>
-          <circle cx={240} cy={110} r={26} fill="#D9A27C" />
-          <circle cx={232} cy={106} r={3} fill="#1B1F1E" />
-          <circle cx={248} cy={106} r={3} fill="#1B1F1E" />
-          <path d="M232 118 q8 6 16 0" stroke="#1B1F1E" strokeWidth={3} fill="none" strokeLinecap="round" />
-          <path d="M208 190 q32 -70 64 0z" fill="#fff" stroke="#1B1F1E" strokeWidth={3} />
-          <path d="M226 150 q14 20 28 0" stroke="#0F5E59" strokeWidth={4} fill="none" />
-        </g>
-        <circle cx={150} cy={58} r={16} fill="#F5B700" className="anim-pulse-soft" />
-      </svg>
+      <main className="flex flex-1 flex-col items-center justify-center gap-8 text-center">
+        {/* Patient and doctor, connected by the phone */}
+        <div className="flex items-center gap-3" aria-hidden>
+          <span className="flex h-24 w-24 items-center justify-center rounded-full bg-white text-ink shadow-card ring-1 ring-line">
+            <Icon name="patient" size={64} />
+          </span>
+          <span className="flex items-center gap-1 text-teal">
+            <span className="h-0.5 w-5 rounded bg-teal/40" />
+            <Icon name="mobile" size={36} />
+            <span className="h-0.5 w-5 rounded bg-teal/40" />
+          </span>
+          <span className="flex h-24 w-24 items-center justify-center rounded-full bg-white text-clinic-ink shadow-card ring-2 ring-clinic-accent/30">
+            <Icon name="doctor" size={64} />
+          </span>
+        </div>
+        <div className="flex max-w-xs flex-col gap-2">
+          <h1 className="text-3xl font-bold text-ink">{t('welcomeTitle', lang)}</h1>
+          <p className="text-[15px] leading-relaxed text-ink-soft">{t('welcomeSub', lang)}</p>
+        </div>
+      </main>
 
       <button
         type="button"
@@ -43,11 +67,13 @@ export function Welcome({ onStart }: { onStart: () => void }) {
           tap()
           onStart()
         }}
-        aria-label="Start"
-        className="ready-glow flex h-32 w-32 items-center justify-center rounded-full bg-teal text-white shadow-xl active:scale-95"
+        className="flex h-16 items-center justify-center gap-3 rounded-2xl bg-teal text-lg font-bold text-white shadow-card active:scale-[.98]"
       >
-        <ArrowIcon size={64} />
+        {t('start', lang)} <ArrowRight size={26} />
       </button>
+      <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-ink-soft">
+        <LockIcon size={13} /> {t('offline', lang)}
+      </p>
     </section>
   )
 }
