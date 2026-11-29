@@ -1,26 +1,6 @@
-import { DOSE_ORDER, DOSE_TIMES, DURATIONS, PAIN, REPLIES, SYMPTOMS, ZONES } from './catalog'
-import type { Consultation, Lang } from './types'
-
-const T = {
-  title: { en: 'Patient summary', fr: 'Résumé du patient', ar: 'ملخص المريض' },
-  where: { en: 'Pain location', fr: 'Localisation', ar: 'مكان الألم' },
-  intensity: { en: 'Intensity', fr: 'Intensité', ar: 'الشدة' },
-  since: { en: 'Duration', fr: 'Durée', ar: 'المدة' },
-  other: { en: 'Other symptoms', fr: 'Autres symptômes', ar: 'أعراض أخرى' },
-  none: { en: 'none reported', fr: 'aucun signalé', ar: 'لا شيء' },
-  confirmed: {
-    en: 'Confirmed by the patient',
-    fr: 'Confirmé par le patient',
-    ar: 'أكده المريض',
-  },
-  note: {
-    en: 'Communication aid only — not a diagnosis.',
-    fr: "Aide à la communication — pas un diagnostic.",
-    ar: 'أداة تواصل فقط — ليست تشخيصا.',
-  },
-} as const
-
-export const ui = (key: keyof typeof T, lang: Lang) => T[key][lang]
+import { ADVICE, COLORS, DOSE_ORDER, DOSE_TIMES, DURATIONS, FOOD, FORMS, PAIN, SYMPTOMS, ZONES } from './catalog'
+import { t } from './i18n'
+import type { Consultation, Lang, Medicine } from './types'
 
 export interface SummaryLine {
   label: string
@@ -32,33 +12,52 @@ const join = (items: string[], lang: Lang) => items.join(lang === 'ar' ? '، ' :
 /** Structured, doctor-readable summary of what the patient showed. */
 export function summaryLines(c: Consultation, lang: Lang): SummaryLine[] {
   const zones = c.zones.map((z) => ZONES[z].label[lang])
-  const symptoms = c.symptoms.map((s) => SYMPTOMS[s][lang])
+  const symptoms = c.symptoms.map((s) => SYMPTOMS[s][lang].toLowerCase())
   return [
-    { label: ui('where', lang), value: zones.length ? join(zones, lang) : '—' },
-    { label: ui('intensity', lang), value: c.pain ? `${c.pain}/5 · ${PAIN[c.pain][lang]}` : '—' },
-    { label: ui('since', lang), value: c.duration ? DURATIONS[c.duration][lang] : '—' },
-    { label: ui('other', lang), value: symptoms.length ? join(symptoms, lang) : ui('none', lang) },
+    { label: t('where', lang), value: zones.length ? join(zones, lang) : '—' },
+    { label: t('intensity', lang), value: c.pain ? `${c.pain}/5 · ${PAIN[c.pain][lang]}` : '—' },
+    { label: t('since', lang), value: c.duration ? DURATIONS[c.duration][lang] : '—' },
+    { label: t('other', lang), value: symptoms.length ? join(symptoms, lang) : t('none', lang) },
+  ]
+}
+
+const fmtAmount = (n: number) => (n === 0.5 ? '½' : String(n))
+
+/** One prescription line, e.g. "Tablet (red) — 1 tablet · morning, night · after meals · 5 days". */
+export function medicineText(m: Medicine, lang: Lang): string {
+  const f = FORMS[m.form]
+  const times = DOSE_ORDER.filter((x) => m.times.includes(x)).map((x) => DOSE_TIMES[x][lang])
+  return [
+    `${f.label[lang]} (${COLORS[m.color].label[lang]})`,
+    `${fmtAmount(m.amount)} ${f.unit[lang]}`,
+    times.length ? join(times, lang) : '—',
+    FOOD[m.food][lang],
+    `${m.days} ${t('days', lang)}`,
+  ].join(' · ')
+}
+
+/** Doctor-side description of everything the patient will see. */
+export function replyText(c: Consultation, lang: Lang): string[] {
+  const r = c.reply
+  return [
+    ...r.medicines.map((m) => medicineText(m, lang)),
+    ...r.advice.map((a) => (a === 'comeBack' ? `${ADVICE.comeBack[lang]} (${r.comeBackDays} ${t('days', lang)})` : ADVICE[a][lang])),
   ]
 }
 
 /** Plain-text version for copying into a medical record. */
 export function summaryText(c: Consultation, lang: Lang): string {
   const lines = summaryLines(c, lang).map((l) => `${l.label}: ${l.value}`)
-  const stamp = c.confirmedAt
-    ? `${ui('confirmed', lang)} · ${new Date(c.confirmedAt).toLocaleString(lang)}`
-    : ''
-  return [ui('title', lang), ...lines, stamp, ui('note', lang)].filter(Boolean).join('\n')
-}
-
-/** Doctor-side description of the picture reply the patient will see. */
-export function replyText(c: Consultation, lang: Lang): string[] {
-  const r = c.reply
-  return r.items.map((id) => {
-    if (id === 'medicine' && r.doseTimes.length) {
-      const times = DOSE_ORDER.filter((t) => r.doseTimes.includes(t)).map((t) => DOSE_TIMES[t][lang])
-      return `${REPLIES.medicine[lang]} (${join(times, lang)})`
-    }
-    if (id === 'comeBack') return `${REPLIES.comeBack[lang]} (${r.comeBackDays})`
-    return REPLIES[id][lang]
-  })
+  const stamp = c.confirmedAt ? `${t('confirmed', lang)} · ${new Date(c.confirmedAt).toLocaleString(lang)}` : ''
+  const reply = replyText(c, lang)
+  return [
+    t('summaryTitle', lang),
+    ...lines,
+    stamp,
+    ...(reply.length ? ['', `${t('plan', lang)}:`, ...reply.map((x) => `- ${x}`)] : []),
+    '',
+    t('note', lang),
+  ]
+    .filter((x, i, a) => x !== '' || a[i - 1] !== '')
+    .join('\n')
 }

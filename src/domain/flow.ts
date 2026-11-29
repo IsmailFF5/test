@@ -1,10 +1,10 @@
 import type {
+  AdviceId,
   BodyZoneId,
   Consultation,
-  DoseTime,
   DurationId,
+  Medicine,
   PainLevel,
-  ReplyId,
   SymptomId,
 } from './types'
 
@@ -15,7 +15,7 @@ import type {
 
 export const PATIENT_STEPS = ['where', 'pain', 'duration', 'symptoms', 'confirm'] as const
 
-export type Step = 'welcome' | (typeof PATIENT_STEPS)[number] | 'doctor' | 'answer'
+export type Step = 'welcome' | (typeof PATIENT_STEPS)[number] | 'handoff' | 'doctor' | 'answer'
 
 export interface FlowState {
   step: Step
@@ -32,8 +32,10 @@ export type FlowAction =
   | { type: 'back' }
   | { type: 'goTo'; step: Step }
   | { type: 'confirm'; at: number }
-  | { type: 'toggleReply'; reply: ReplyId }
-  | { type: 'toggleDose'; time: DoseTime }
+  | { type: 'addMedicine'; id: string }
+  | { type: 'updateMedicine'; id: string; patch: Partial<Omit<Medicine, 'id'>> }
+  | { type: 'removeMedicine'; id: string }
+  | { type: 'toggleAdvice'; advice: AdviceId }
   | { type: 'setComeBackDays'; days: number }
   | { type: 'sendReply' }
   | { type: 'reset' }
@@ -44,15 +46,27 @@ export const emptyConsultation = (): Consultation => ({
   duration: null,
   symptoms: [],
   confirmedAt: null,
-  reply: { items: [], doseTimes: [], comeBackDays: 3 },
+  reply: { medicines: [], advice: [], comeBackDays: 3 },
 })
 
 export const initialState = (): FlowState => ({ step: 'welcome', consultation: emptyConsultation() })
 
-const ORDER: Step[] = ['welcome', ...PATIENT_STEPS, 'doctor', 'answer']
+export const newMedicine = (id: string): Medicine => ({
+  id,
+  form: 'tablet',
+  color: 'white',
+  amount: 1,
+  times: ['morning', 'night'],
+  food: 'after',
+  days: 5,
+})
+
+const ORDER: Step[] = ['welcome', ...PATIENT_STEPS, 'handoff', 'doctor', 'answer']
 
 const toggle = <T,>(list: T[], item: T): T[] =>
   list.includes(item) ? list.filter((x) => x !== item) : [...list, item]
+
+const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(n)))
 
 /** Whether the patient may move on from a step. Symptoms are optional. */
 export function canAdvance(state: FlowState): boolean {
@@ -69,12 +83,14 @@ export function canAdvance(state: FlowState): boolean {
   }
 }
 
+/** A reply can be shown once it holds at least one instruction. */
+export const hasReply = (c: Consultation) => c.reply.medicines.length + c.reply.advice.length > 0
+
 export function flowReducer(state: FlowState, action: FlowAction): FlowState {
   const c = state.consultation
-  const withC = (patch: Partial<Consultation>): FlowState => ({
-    ...state,
-    consultation: { ...c, ...patch },
-  })
+  const r = c.reply
+  const withC = (patch: Partial<Consultation>): FlowState => ({ ...state, consultation: { ...c, ...patch } })
+  const withR = (patch: Partial<Consultation['reply']>): FlowState => withC({ reply: { ...r, ...patch } })
 
   switch (action.type) {
     case 'start':
@@ -99,17 +115,26 @@ export function flowReducer(state: FlowState, action: FlowAction): FlowState {
     case 'goTo':
       return { ...state, step: action.step }
     case 'confirm':
-      return { step: 'doctor', consultation: { ...c, confirmedAt: action.at } }
-    case 'toggleReply':
-      return withC({ reply: { ...c.reply, items: toggle(c.reply.items, action.reply) } })
-    case 'toggleDose':
-      return withC({ reply: { ...c.reply, doseTimes: toggle(c.reply.doseTimes, action.time) } })
-    case 'setComeBackDays':
-      return withC({
-        reply: { ...c.reply, comeBackDays: Math.max(1, Math.min(14, Math.round(action.days))) },
+      return { step: 'handoff', consultation: { ...c, confirmedAt: action.at } }
+    case 'addMedicine':
+      return withR({ medicines: [...r.medicines, newMedicine(action.id)] })
+    case 'updateMedicine':
+      return withR({
+        medicines: r.medicines.map((m) => {
+          if (m.id !== action.id) return m
+          const next = { ...m, ...action.patch }
+          next.days = clamp(next.days, 1, 30)
+          return next
+        }),
       })
+    case 'removeMedicine':
+      return withR({ medicines: r.medicines.filter((m) => m.id !== action.id) })
+    case 'toggleAdvice':
+      return withR({ advice: toggle(r.advice, action.advice) })
+    case 'setComeBackDays':
+      return withR({ comeBackDays: clamp(action.days, 1, 14) })
     case 'sendReply':
-      return c.reply.items.length > 0 ? { ...state, step: 'answer' } : state
+      return hasReply(c) ? { ...state, step: 'answer' } : state
     case 'reset':
       return initialState()
   }
