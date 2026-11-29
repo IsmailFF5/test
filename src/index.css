@@ -8,311 +8,92 @@
 /* Atkinson Hyperlegible was designed by the Braille Institute for low-vision readers. */
 html,
 body {
-  @apply bg-cream font-sans text-ink antialiased;
+  @apply bg-paper font-sans text-ink antialiased;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior: none;
 }
 
-/* Keyboard users get a strong yellow ring; touch users get no leftover box. */
+/* Keyboard users get a strong ring; touch users get no leftover box. */
 button:focus:not(:focus-visible),
 [role='button']:focus:not(:focus-visible) {
   outline: none;
 }
 button:focus-visible,
 [role='button']:focus-visible {
-  outline: 4px solid #f5b700;
-  outline-offset: 3px;
+  outline: 3px solid #1f5e99;
+  outline-offset: 2px;
 }
 
 /* ---------- Body map ---------- */
-.zone path,
-.zone circle,
-.zone ellipse,
-.zone rect {
-  transition: fill 160ms ease;
+.zone {
+  transition: fill 160ms ease, stroke 160ms ease;
 }
-.zone-on > :first-child,
-.zone-on > g > * {
-  animation: zonePulse 1.2s ease-in-out infinite;
-}
-@keyframes zonePulse {
-  50% {
-    filter: brightness(1.12) drop-shadow(0 0 6px rgba(239, 123, 45, 0.7));
-  }
+.zone-on {
+  filter: drop-shadow(0 0 6px rgba(200, 66, 59, 0.45));
 }
 
-/* ---------- Next button: gently invites the tap once an answer is given ---------- */
-.ready-glow {
-  animation: readyGlow 1.8s ease-in-out infinite;
+/* ---------- Guidance hint ----------
+   After a few idle seconds on an unanswered step, everything the patient
+   can touch breathes gently and a hand shows where to tap. */
+.hinting [data-hint] {
+  animation: hintRing 1.6s ease-in-out infinite;
 }
-@keyframes readyGlow {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 rgba(15, 94, 89, 0.45);
-  }
-  50% {
-    box-shadow: 0 0 0 14px rgba(15, 94, 89, 0);
-  }
-}
-
-/* ---------- "Watch me" demonstration hand ---------- */
-.watch-hand {
-  left: 105%;
-  top: 105%;
-  transform: translate(-44%, -8%);
-  animation: watchMove 3.2s ease-in-out forwards;
-}
-@keyframes watchMove {
-  0% {
-    left: 105%;
-    top: 105%;
-    opacity: 0;
-  }
-  15% {
-    opacity: 1;
-  }
-  45% {
-    left: var(--tx);
-    top: var(--ty);
-    transform: translate(-44%, -8%) scale(1);
-  }
-  55% {
-    left: var(--tx);
-    top: var(--ty);
-    transform: translate(-44%, -8%) scale(0.82);
-  }
-  65%,
-  85% {
-    left: var(--tx);
-    top: var(--ty);
-    transform: translate(-44%, -8%) scale(1);
-    opacity: 1;
-  }
-  100% {
-    left: var(--tx);
-    top: var(--ty);
-    opacity: 0;
-  }
-}
-.watch-ripple {
+.hinting [data-hint]:first-of-type::after,
+.hinting .zone-hint::after {
+  content: '';
   position: absolute;
-  left: 44%;
-  top: 8%;
-  width: 56px;
-  height: 56px;
-  margin: -28px 0 0 -28px;
-  border-radius: 9999px;
-  border: 4px solid #f5b700;
-  opacity: 0;
-  animation: ripple 3.2s ease-out forwards;
+  right: -6px;
+  bottom: -10px;
+  width: 38px;
+  height: 38px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white' stroke='%231C2422' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M9 11V4.5a1.5 1.5 0 0 1 3 0V10l5.5.8a2 2 0 0 1 1.7 2.3l-.9 5.4A3 3 0 0 1 15.3 21H11a3 3 0 0 1-2.4-1.2L5 15a1.5 1.5 0 0 1 2.3-2z'/%3E%3C/svg%3E") no-repeat center / contain;
+  animation: hintTap 1.6s ease-in-out infinite;
+  pointer-events: none;
 }
-@keyframes ripple {
-  0%,
+.hinting .zone {
+  animation: hintZone 1.6s ease-in-out infinite;
+}
+@keyframes hintRing {
   50% {
-    opacity: 0;
-    transform: scale(0.3);
+    box-shadow: 0 0 0 4px rgba(15, 94, 89, 0.35);
   }
-  56% {
-    opacity: 1;
+}
+@keyframes hintZone {
+  50% {
+    fill: #cfe3df;
   }
-  80%,
+}
+@keyframes hintTap {
+  0%,
   100% {
-    opacity: 0;
-    transform: scale(1.6);
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(-6px, -6px) scale(0.9);
   }
 }
 
-/* ---------- Pictogram animations: each one acts out its meaning ---------- */
-@keyframes bob {
-  50% {
-    transform: translateY(-6px);
-  }
+/* ---------- Hand-off: the phone moves from one person to the other ---------- */
+.pass-right {
+  animation: pass 2.6s ease-in-out infinite;
 }
-.anim-bob {
-  animation: bob 1.6s ease-in-out infinite;
+.pass-left {
+  animation: pass 2.6s ease-in-out infinite reverse;
 }
-.anim-thermo {
-  transform-box: fill-box;
-  transform-origin: bottom;
-  animation: thermo 2s ease-in-out infinite;
-}
-@keyframes thermo {
-  0% {
-    transform: scaleY(0.25);
+@keyframes pass {
+  0%,
+  20% {
+    transform: translateX(-56px);
   }
   70%,
   100% {
-    transform: scaleY(1);
+    transform: translateX(56px);
   }
 }
-.anim-sweat,
-.anim-tear,
-.anim-drops {
-  animation: drip 1.6s ease-in infinite;
-}
-@keyframes drip {
-  0% {
-    transform: translateY(0);
-    opacity: 0;
-  }
-  20% {
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(12px);
-    opacity: 0;
-  }
-}
-.anim-cough {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: cough 1.4s ease-in-out infinite;
-}
-@keyframes cough {
-  0%,
-  60%,
-  100% {
-    transform: none;
-  }
-  70% {
-    transform: translateX(3px) rotate(4deg);
-  }
-  80% {
-    transform: translateX(-1px);
-  }
-}
-.anim-puff {
-  animation: puff 1.4s ease-out infinite;
-}
-@keyframes puff {
-  0%,
-  65% {
-    opacity: 0;
-    transform: translateX(-10px) scale(0.6);
-  }
-  80% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translateX(6px) scale(1.2);
-  }
-}
-.anim-spin-slow {
-  animation: spin 3s linear infinite;
-}
-.anim-orbit {
-  animation: spin 2.2s linear infinite;
-}
-.anim-rays {
-  animation: spin 12s linear infinite;
-}
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-.anim-zzz text {
-  animation: zzz 2.4s ease-in-out infinite;
-}
-.anim-zzz text:nth-child(2) {
-  animation-delay: 0.4s;
-}
-.anim-zzz text:nth-child(3) {
-  animation-delay: 0.8s;
-}
-@keyframes zzz {
-  0%,
-  100% {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  50% {
-    opacity: 1;
-    transform: none;
-  }
-}
-.anim-breath path {
-  animation: breath 1.2s ease-in-out infinite;
-}
-.anim-breath path:nth-child(2) {
-  animation-delay: 0.15s;
-}
-.anim-breath path:nth-child(3) {
-  animation-delay: 0.3s;
-}
-@keyframes breath {
-  0%,
-  100% {
-    opacity: 0.2;
-    transform: translateX(-4px);
-  }
-  50% {
-    opacity: 1;
-    transform: translateX(4px);
-  }
-}
-.anim-scratch {
-  animation: scratch 0.5s ease-in-out infinite alternate;
-}
-@keyframes scratch {
-  to {
-    transform: translate(6px, 6px) rotate(-6deg);
-  }
-}
-.anim-steam path {
-  animation: drip 2s ease-out infinite reverse;
-}
-.anim-fill {
-  transform-box: fill-box;
-  transform-origin: bottom;
-  animation: thermo 2.4s ease-in-out infinite;
-}
-.anim-blink {
-  animation: blink 1.2s steps(2, jump-none) infinite;
-}
-@keyframes blink {
-  50% {
-    opacity: 0.35;
-  }
-}
-.anim-pass-right {
-  animation: passRight 2.4s ease-in-out infinite;
-}
-.anim-pass-left {
-  animation: passRight 2.4s ease-in-out infinite reverse;
-}
-@keyframes passRight {
-  0%,
-  15% {
-    transform: translateX(-26px) rotate(-8deg);
-  }
-  65%,
-  100% {
-    transform: translateX(26px) rotate(8deg);
-  }
-}
-.anim-wave {
-  animation: wave 1s ease-in-out infinite alternate;
-}
-@keyframes wave {
-  from {
-    transform: rotate(-12deg);
-  }
-  to {
-    transform: rotate(16deg);
-  }
-}
-.anim-dash {
-  animation: dash 1.4s linear infinite;
-}
-@keyframes dash {
-  to {
-    stroke-dashoffset: -26;
-  }
-}
-.anim-pulse-soft {
-  animation: blink 2.4s ease-in-out infinite;
+
+/* Camera hold ring */
+.ring-progress {
+  transition: stroke-dashoffset 80ms linear;
 }
 
 /* Respect users who are sensitive to motion. */
