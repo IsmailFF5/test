@@ -1,7 +1,7 @@
 # SignBridge
 
 **Visual consultations for Deaf and non-literate patients.**
-A phone web app that lets a patient *show* a doctor where it hurts, how much, since when, and what else they feel — using pictures, touch and natural gestures. No reading, no sign-language training, no internet needed.
+A phone web app that lets a patient *show* a doctor where it hurts, how much, since when and what else they feel, using medical pictograms, touch and hand gestures. The doctor answers with a **visual prescription** the patient can follow without reading. No sign-language training, no reading and no internet needed.
 
 > neoCedrus Hackathon 2026 · Theme: *Tech for Inclusivity* · Al Akhawayn University
 
@@ -9,87 +9,102 @@ A phone web app that lets a patient *show* a doctor where it hurts, how much, si
 
 ## Why we built it
 
-Last week our team volunteered at a medical campaign in rural Morocco. Doctors struggled to understand Deaf patients, and patients struggled to describe their symptoms. Most of these patients cannot read or write, and many never learned a formal sign language — they communicate with home signs, pointing and miming.
+Last week our team volunteered at a medical campaign in rural Morocco. Doctors struggled to understand Deaf patients, and patients struggled to describe their symptoms. Most of these patients cannot read or write, and many never learned a formal sign language. They communicate with home signs, pointing and miming.
 
 | Theme question | Our answer |
 |---|---|
 | **Who is left out?** | Deaf patients in rural areas, often non-literate, during medical consultations and campaigns. |
-| **What stands in the way?** | Language (no shared sign language, no interpreter), literacy (text-based tools don't work), and access (weak or no internet). |
-| **What can we build?** | A visual, offline phone app: the patient answers with pictures, touch and gestures; the doctor receives a clear written summary and replies in pictures. |
+| **What stands in the way?** | Language (no shared sign language, no interpreter), literacy (text-based tools don't work) and access (weak or no internet). |
+| **What can we build?** | A visual, offline phone app: the patient answers with pictures and gestures, the doctor gets a clear written summary and answers with a picture-based prescription. |
 
-## What it does
+## How a consultation works
 
-1. **Where does it hurt?** — tap a body map (front/back); tapping the head zooms into eyes, ears, mouth and throat. *Or* touch your own body in front of the camera.
-2. **How much?** — five faces from calm to crying, with bars that grow. *Or* hold up 1–5 fingers.
-3. **Since when?** — suns for days, moons for weeks. *Or* count days on your fingers.
-4. **Anything else?** — animated symptom cards that act out their meaning (a figure coughing, a thermometer rising).
-5. **Is this right?** — the patient's answers replay as pictures; ✓ to confirm or ✗ to change. Nothing is sent to the doctor without the patient's approval.
-6. **Doctor view** — a structured summary in French, English or Arabic, ready to copy or print.
-7. **Doctor's answer in pictures** — medicine with sunrise/sun/moon dose times, rest, water, come back in *N* days (shown as suns), go to the hospital.
+**Patient mode** (warm, calm screens, no reading needed)
 
-Before each step a **"watch me"** animation demonstrates what to do, replacing written instructions.
+1. **Where does it hurt?** Tap an adult body map (front/back). The head opens a panel for eyes, ears, teeth/mouth and throat.
+2. **How much?** A five-level gauge. The patient's own pain zone glows stronger as the level rises. Or show 1–5 fingers to the camera.
+3. **Since when?** A strip of days, from today back to a week, plus "a month or more". Or count the days on the fingers.
+4. **Anything else?** Nine symptoms shown as full-body pictograms (fever, cough, breathing difficulty, nausea, vomiting, diarrhea, dizziness, fatigue, rash).
+5. **Is this right?** The answers are shown back as pictures. ✓ / ✗, or 👍 / 👎 to the camera. Nothing reaches the doctor without the patient's approval.
 
-## Inclusive design choices
+**Hand-off.** A clear screen shows the phone passing from the patient to the doctor.
 
-- **Zero text on the patient side.** Every question and answer is a pictogram or animation.
-- **No sign language required.** Pointing, finger counting and pictures are understood across languages and literacy levels.
-- **Colour is never the only signal.** Selections show a ✓ badge; pain uses face shape *and* colour *and* bar height.
-- **Large touch targets** on the patient side (≥ 64 px), one action per screen, no time limits.
-- **Atkinson Hyperlegible** font, designed by the Braille Institute for low-vision readers.
-- **Haptic feedback** on taps (useful for Deaf users), **reduced-motion** support, full keyboard and screen-reader labels.
-- **Flip-screen** button so the doctor's view faces the person across the table.
-- **Modesty:** sensitive areas can be tapped on the map instead of touched on camera.
-- **Communication aid, not diagnosis** — stated on every summary.
+**Doctor mode** (clinical style, text in English, French or Arabic)
 
-## Engineering highlights
+6. **Summary**: body diagram, location, intensity, duration and symptoms, ready to copy or print.
+7. **Visual prescription**: for each medicine, its form (tablet, capsule, syrup, drops), its **real colour**, how many per dose, morning/noon/night, before/with/after meals, and for how many days.
+8. **Advice**: water, rest, come back in *N* days, go to the hospital.
 
-- **Offline-first PWA** — installable from the browser; the app shell, pictograms and the MediaPipe runtime are precached by a service worker.
-- **Private by design** — video frames are processed on the device and never stored or sent; only the chosen answer (e.g. `lowerBelly`) is kept.
-- **Rule-based gesture layer** on MediaPipe landmarks — works on anyone without training data:
-  - *Body-touch detection* maps the fingertip into a body-relative frame (shoulders → hips) and resolves the zone, independent of camera mirroring.
-  - *Rotation-invariant finger counting* from hand landmarks.
-  - *Hold-to-select* (1.2 s dwell with a progress ring) filters accidental readings.
-- **Pure, tested core** — the consultation is a reducer-driven state machine; geometry and summaries are pure functions covered by unit tests.
+**Back to the patient.** A picture schedule: each medicine in its colour, sunrise/sun/moon columns with the number of pills, meal order shown with pictures, the days to take it and a crossed-out medicine for "stop".
 
-See **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** for the full design.
+## Guidance without reading
+
+- A **short caption** on each step for the doctor or the person helping (in the chosen language).
+- If nothing happens for 4 seconds, everything that can be touched **highlights**, with a tapping hand.
+- **One task per screen**, large targets, a clear progress bar, and a big "next" arrow that only lights up once the step is answered.
+
+## Answering with the hand (MediaPipe)
+
+The camera is optional and opens full-screen from a clearly labelled **"Answer with the hand"** button.
+
+- **Finger counting** (1–5) for pain level and number of days. **Thumbs up / down** to confirm or correct.
+- An animated demonstration shows what to do. The phone shows what it understood in large type, and a ring fills while the patient holds still (1 s).
+- **Reliability**: quality checks (detection confidence ≥ 0.7, hand large enough, otherwise "come closer"), a **majority vote over the last 10 frames**, then hold-to-select.
+- **Measured, not claimed**: an accuracy test page (`/#eval`) logs per-frame readings and final answers per tester and builds a **confusion matrix**. Results can be exported as CSV.
+- Runs **on the phone** (WebAssembly, GPU with CPU fallback). Frames never leave the device. The model preloads in the background so the camera opens instantly.
+
+## Inclusive and professional design
+
+- **Health Icons** (CC0, healthicons.org): open medical pictograms designed for public-health tools, showing full-body adult figures, in the style of hospital signage.
+- **Distinct patient and doctor modes** (warm vs clinical colours, a "Patient" / "Doctor" badge with icons).
+- Colour is never the only signal (check badges, pips, sizes). **Atkinson Hyperlegible** font (Braille Institute). Haptic feedback. Reduced-motion support. Keyboard and screen-reader labels. RTL Arabic.
+- **Flip-screen** button so the doctor's view can face the patient across the table.
+- **Communication aid, not a diagnosis**, stated on every summary.
+
+## Engineering
+
+- **Offline-first PWA**: installable, with the app, icons, fonts and MediaPipe runtime precached by a service worker.
+- **No backend, private by design**: only the chosen answers are kept in memory, and nothing is uploaded.
+- **Pure, tested core**: the consultation is a reducer-driven state machine, and gestures, smoothing and summaries are pure functions. **36 unit tests.**
+
+Architecture and design decisions: **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**.
 
 ## Tech stack
 
-React 19 · TypeScript · Vite · Tailwind CSS · MediaPipe Tasks Vision (Hand & Pose Landmarker) · vite-plugin-pwa (Workbox) · Vitest
+React 19 · TypeScript · Vite · Tailwind CSS · MediaPipe Tasks Vision (Hand Landmarker) · vite-plugin-pwa (Workbox) · Vitest · Health Icons (CC0)
 
 ## Run it
 
 ```bash
 npm install
-npm run models   # optional: download MediaPipe models for full offline use
-npm run dev      # open the "Network" URL on your phone (same Wi-Fi)
+npm run models   # optional: download the hand model for full offline use
+npm run dev
+npm test
+npm run build
 ```
 
-The camera needs **HTTPS** on phones. For phone testing, deploy (e.g. `vercel`) or use the preview URL of your host.
-
-```bash
-npm test         # unit tests
-npm run build    # production build + service worker
-```
+Phones only allow the camera on **HTTPS**: use the deployed link (Vercel) to test on a phone.
+Accuracy test: open `/#eval` on the deployed link.
 
 ## Project structure
 
 ```
 src/
-  domain/        consultation state machine, vocabulary (EN/FR/AR), doctor summary
-  vision/        MediaPipe hook + pure gesture geometry (finger count, body touch, dwell)
-  components/    pictograms, body map, camera panel, "watch me" demos, shared UI
-  screens/       welcome, patient steps, doctor summary & reply, patient answer
-scripts/         copy MediaPipe wasm, fetch models for offline use
+  domain/        consultation state machine, vocabulary & UI text (EN/FR/AR), summaries
+  vision/        MediaPipe hand reader + pure gesture geometry (fingers, thumbs, smoothing)
+  components/    body map, icons, medicine visuals, camera sheet, shared UI
+  screens/       welcome, patient steps, hand-off, doctor mode, patient answer, accuracy test
+  assets/        vendored Health Icons (CC0)
+scripts/         copy MediaPipe wasm, fetch the hand model for offline use
 docs/            architecture and design decisions
 ```
 
 ## Roadmap
 
-- **Pilot** at our club's next rural medical campaign; test pictogram comprehension with patients and adjust.
-- **Helper mode**: a relative records the patient's personal home signs (few-shot recognition on landmarks).
-- More body zones and symptoms chosen with doctors; Tamazight/Darija on the doctor side.
-- Optional consultation history for follow-up visits (on-device, consent-based).
+- **Pilot** at our club's next rural medical campaign: test pictogram comprehension with patients and adjust.
+- **Pointing where it hurts** with the doctor filming the patient (back camera + pose landmarks; geometry already implemented and tested).
+- **Helper mode**: a relative records the patient's personal home signs (few-shot recognition).
+- More languages on the doctor side (Tamazight, Darija), printable picture prescriptions.
 
 ## Team
 
@@ -97,4 +112,4 @@ _Add names and roles here._
 
 ## License
 
-MIT
+MIT. Icons: Health Icons, CC0 1.0.
