@@ -272,6 +272,7 @@ export function BodyThumb({
           )
         }}
       />
+      <HeadFeatures side={side} color={headOn ? '#fff' : '#8FA19D'} />
     </svg>
   )
 }
