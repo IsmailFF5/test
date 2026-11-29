@@ -18,9 +18,9 @@ const S = {
     ar: 'ما شدة الألم؟ المس مستوى، أو أظهر من 1 إلى 5 أصابع للكاميرا.',
   },
   helpDuration: {
-    en: 'Since when? Tap the first day of the pain, or count the days with the fingers.',
-    fr: 'Depuis quand ? Touchez le premier jour de la douleur, ou comptez les jours avec les doigts.',
-    ar: 'منذ متى؟ المس أول يوم للألم، أو عدّ الأيام بالأصابع.',
+    en: 'Since when? Tap the card with the number of days, or show the days with the fingers.',
+    fr: 'Depuis quand ? Touchez la carte avec le nombre de jours, ou montrez les jours avec les doigts.',
+    ar: 'منذ متى؟ المس البطاقة التي فيها عدد الأيام، أو أظهر الأيام بالأصابع.',
   },
   helpSymptoms: {
     en: 'Anything else? Tap every picture that matches. This step is optional.',

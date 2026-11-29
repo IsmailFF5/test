@@ -3,12 +3,11 @@ import { BodyMap, BodyThumb } from '../components/BodyMap'
 import { CameraSheet, HandButton } from '../components/CameraSheet'
 import { Icon } from '../components/Icon'
 import { SYMPTOM_ICONS } from '../components/symptomIcons'
-import { CheckIcon, CrossIcon, MoonIcon, SunIcon } from '../components/lineIcons'
+import { CheckIcon, CrossIcon, FingerHand, MoonIcon, SunIcon, SunriseIcon } from '../components/lineIcons'
 import { DemoHand } from '../components/DemoHand'
 import { PatientBar, PickCard, StepShell } from '../components/ui'
 import { useIdleCount } from '../lib/useIdle'
 import {
-  DURATION_DAYS,
   DURATIONS,
   durationFromFingers,
   PAIN,
@@ -128,17 +127,6 @@ export function PainStep(p: Props) {
 
 /* ---------- 3. Since when? ---------- */
 
-/** Seven days, oldest on the left, today on the right. Tapping a day = "since that day". */
-const STRIP: { days: number; id: DurationId }[] = [
-  { days: 7, id: 'week' },
-  { days: 6, id: 'd5' },
-  { days: 5, id: 'd5' },
-  { days: 4, id: 'd5' },
-  { days: 3, id: 'd3' },
-  { days: 2, id: 'd2' },
-  { days: 1, id: 'today' },
-]
-
 export function DayCell({ filled, start, today, size = 'lg' }: { filled: boolean; start?: boolean; today?: boolean; size?: 'lg' | 'sm' }) {
   const lg = size === 'lg'
   return (
@@ -153,69 +141,91 @@ export function DayCell({ filled, start, today, size = 'lg' }: { filled: boolean
   )
 }
 
+/** What each duration card shows: a number of days the patient can count on the fingers. */
+export function DurationVisual({ id, size = 'lg' }: { id: DurationId; size?: 'lg' | 'sm' }) {
+  const hand = size === 'lg' ? 54 : 30
+  const sun = size === 'lg' ? 18 : 11
+  const suns = (n: number) => (
+    <span className="flex gap-0.5 text-[#C99A16]">
+      {Array.from({ length: n }, (_, i) => (
+        <SunIcon key={i} size={sun} />
+      ))}
+    </span>
+  )
+  switch (id) {
+    case 'today':
+      return (
+        <span className="flex flex-col items-center text-[#C99A16]">
+          <SunriseIcon size={hand} />
+        </span>
+      )
+    case 'd2':
+      return (
+        <span className="flex flex-col items-center gap-1">
+          <FingerHand n={2} size={hand} />
+          {suns(2)}
+        </span>
+      )
+    case 'd3':
+      return (
+        <span className="flex flex-col items-center gap-1">
+          <FingerHand n={3} size={hand} />
+          {suns(3)}
+        </span>
+      )
+    case 'd5':
+      return (
+        <span className="flex flex-col items-center gap-1">
+          <FingerHand n={5} size={hand} />
+          {suns(5)}
+        </span>
+      )
+    case 'week':
+      return (
+        <span className="flex flex-col items-center gap-1">
+          <span className="flex">
+            <FingerHand n={5} size={hand * 0.85} />
+            <FingerHand n={2} size={hand * 0.85} />
+          </span>
+          {suns(7)}
+        </span>
+      )
+    case 'month':
+      return <Icon name="calendar" size={hand} />
+  }
+}
+
+const DURATION_CARDS: DurationId[] = ['today', 'd2', 'd3', 'd5', 'week', 'month']
+
 export function DurationStep(p: Props) {
   const { state, dispatch, lang } = p
   const [cam, setCam] = useState(false)
   const duration = state.consultation.duration
-  const filled = duration ? DURATION_DAYS[duration] : 0
-  // For 4–6 days the strip fills from the day that was tapped.
-  const [tapped, setTapped] = useState<number | null>(null)
-  const fill = duration === 'd5' && tapped ? tapped : filled
-
   return (
     <StepShell
       {...nav(p)}
       icon={<Icon name="calendar" size={42} />}
       help={t('helpDuration', lang)}
-      demo={['day-3']}
+      demo={['dur-d3']}
       footerExtra={
         <div className="mb-3 flex justify-center">
           <HandButton lang={lang} onClick={() => setCam(true)} />
         </div>
       }
     >
-      <div className="flex w-full max-w-sm flex-col gap-4">
-        <div className="grid grid-cols-7 gap-1.5 rounded-2xl bg-white p-2 shadow-card ring-1 ring-line">
-          {STRIP.map(({ days, id }) => (
-            <button
-              key={days}
-              type="button"
-              data-demo={`day-${days}`}
-              aria-label={DURATIONS[id][lang]}
-              aria-pressed={duration === id && fill === days}
-              onClick={() => {
-                tap()
-                setTapped(days)
-                dispatch({ type: 'setDuration', duration: id })
-              }}
-              className="relative active:scale-95"
-            >
-              <DayCell filled={days <= fill} start={days === Math.min(fill, 7)} today={days === 1} />
-            </button>
-          ))}
-        </div>
-        <div className="flex justify-end pr-2 text-ink-soft" aria-hidden>
-          <span className="h-0 w-0 border-x-8 border-b-[10px] border-x-transparent border-b-ink" />
-        </div>
-
-        <PickCard
-          selected={duration === 'month'}
-          label={DURATIONS.month[lang]}
-          onClick={() => {
-            setTapped(null)
-            dispatch({ type: 'setDuration', duration: 'month' })
-          }}
-          className="h-20 !flex-row gap-3"
-          showLabel={false}
-        >
-          <span className="grid grid-cols-6 gap-0.5" aria-hidden>
-            {Array.from({ length: 18 }, (_, i) => (
-              <span key={i} className={`h-3 w-3 rounded-[3px] ${duration === 'month' ? 'bg-teal' : 'bg-line'}`} />
-            ))}
-          </span>
-          <Icon name="calendar" size={40} />
-          <span className="text-sm text-ink-soft">{DURATIONS.month[lang]}</span>
-        </PickCard>
+      <div className="grid w-full max-w-sm grid-cols-2 gap-3">
+        {DURATION_CARDS.map((d) => (
+          <PickCard
+            key={d}
+            selected={duration === d}
+            label={DURATIONS[d][lang]}
+            demoId={`dur-${d}`}
+            onClick={() => dispatch({ type: 'setDuration', duration: d })}
+            className="h-[118px] text-ink"
+          >
+            <DurationVisual id={d} />
+          </PickCard>
+        ))}
       </div>
       {cam && (
         <CameraSheet
@@ -223,10 +233,7 @@ export function DurationStep(p: Props) {
           lang={lang}
           onClose={() => setCam(false)}
           onResult={(v) => {
-            if (typeof v === 'number') {
-              setTapped(Math.min(v, 6))
-              dispatch({ type: 'setDuration', duration: durationFromFingers(v) })
-            }
+            if (typeof v === 'number') dispatch({ type: 'setDuration', duration: durationFromFingers(v) })
             setCam(false)
           }}
         />
@@ -295,12 +302,8 @@ export function ConfirmStep({ state, dispatch, lang }: Props) {
               </div>
             )}
             {c.duration && (
-              <div className="flex gap-0.5" aria-label={DURATIONS[c.duration][lang]}>
-                {c.duration === 'month' ? (
-                  <Icon name="calendar" size={34} />
-                ) : (
-                  Array.from({ length: 7 }, (_, i) => <DayCell key={i} size="sm" filled={7 - i <= DURATION_DAYS[c.duration!]} />)
-                )}
+              <div className="flex text-ink" aria-label={DURATIONS[c.duration][lang]}>
+                <DurationVisual id={c.duration} size="sm" />
               </div>
             )}
           </div>

@@ -122,3 +122,31 @@ export function MedicineShape({ form, color, size = 40 }: { form: MedicineForm; 
     </svg>
   )
 }
+
+/**
+ * A hand with `n` fingers raised (0–5), drawn in the same line style.
+ * People who cannot read count on their fingers: this is the most natural
+ * way to show a number of days.
+ */
+export function FingerHand({ n, size = 48, className = '' }: { n: number; size?: number; className?: string }) {
+  // Index, middle, ring, little finger (left to right), raised in that order.
+  const fingers = [
+    { x: 6.2, top: 2.2 },
+    { x: 10.4, top: 1 },
+    { x: 14.6, top: 1.8 },
+    { x: 18.6, top: 4 },
+  ]
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden className={className}>
+      {fingers.map((f, i) => {
+        const up = i < Math.min(n, 4)
+        const top = up ? f.top : 11
+        return <rect key={i} x={f.x - 1.25} y={top} width={2.5} height={14 - top} rx={1.25} fill="white" />
+      })}
+      {/* palm */}
+      <path d="M4.2 12.6h16.6v2.8a6.6 6.6 0 0 1-6.6 6.6h-3.4a6.6 6.6 0 0 1-6.6-6.6z" fill="white" />
+      {/* thumb: out to the side for 5, tucked otherwise */}
+      {n >= 5 ? <path d="M4.4 15 1.6 10.2a1.4 1.4 0 0 1 2.4-1.4l2.4 3.8" fill="white" /> : <path d="M5 15.2c1.6-.8 3.4-.8 5 0" />}
+    </svg>
+  )
+}
