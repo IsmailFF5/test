@@ -68,21 +68,35 @@ button.demo-on {
   }
 }
 
-/* ---------- Hand-off: the phone moves from one person to the other ---------- */
-.pass-right {
-  animation: pass 2.6s ease-in-out infinite;
+/* ---------- Hand-off: the phone travels along a dashed arc ---------- */
+.phone-to-right {
+  animation: phoneArc 2.4s ease-in-out infinite;
 }
-.pass-left {
-  animation: pass 2.6s ease-in-out infinite reverse;
+.phone-to-left {
+  animation: phoneArc 2.4s ease-in-out infinite reverse;
 }
-@keyframes pass {
+@keyframes phoneArc {
   0%,
-  20% {
-    transform: translateX(-56px);
+  12% {
+    transform: translate(-110px, 70px) rotate(-12deg);
   }
-  70%,
+  50% {
+    transform: translate(0, -4px) rotate(0deg);
+  }
+  88%,
   100% {
-    transform: translateX(56px);
+    transform: translate(110px, 70px) rotate(12deg);
+  }
+}
+.dash-flow {
+  animation: dashFlow 1s linear infinite;
+}
+.dash-flow-reverse {
+  animation: dashFlow 1s linear infinite reverse;
+}
+@keyframes dashFlow {
+  to {
+    stroke-dashoffset: -19;
   }
 }
 

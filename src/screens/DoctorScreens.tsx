@@ -49,33 +49,46 @@ interface Props {
 /* ---------- Hand-off between patient and doctor ---------- */
 
 export function Handoff({ toDoctor, lang, onOpen }: { toDoctor: boolean; lang: Lang; onOpen: () => void }) {
+  // The phone travels along a dashed arc, with an arrow pointing at who receives it.
+  const arc = 'M60 92 Q170 -10 280 92'
   return (
-    <section className={`flex min-h-[100dvh] flex-col items-center justify-center gap-8 p-6 animate-fadeIn ${toDoctor ? 'bg-clinic' : 'bg-paper'}`}>
-      <div className="relative flex w-full max-w-xs items-end justify-between" aria-hidden>
-        <figure className="flex flex-col items-center gap-2 text-ink">
-          <span className="flex h-28 w-28 items-center justify-center rounded-full bg-white shadow-card ring-1 ring-line">
-            <Icon name="patient" size={76} />
-          </span>
-          <figcaption className="text-sm font-bold">{t('patient', lang)}</figcaption>
-        </figure>
-        <span className={`absolute left-1/2 top-8 -ml-5 text-ink ${toDoctor ? 'pass-right' : 'pass-left'}`}>
-          <Icon name="mobile" size={40} />
+    <section className={`flex min-h-[100dvh] flex-col items-center justify-center gap-6 p-5 animate-fadeIn ${toDoctor ? 'bg-clinic' : 'bg-paper'}`}>
+      <div className="relative w-full max-w-sm" aria-hidden>
+        <svg viewBox="0 0 340 120" className="absolute inset-x-0 top-0 w-full overflow-visible">
+          <path d={arc} fill="none" stroke={toDoctor ? '#1F5E99' : '#0F5E59'} strokeWidth={4} strokeDasharray="10 9" strokeLinecap="round" className={toDoctor ? 'dash-flow' : 'dash-flow-reverse'} />
+          {/* Arrowhead at the receiver's end */}
+          {toDoctor ? (
+            <path d="M266 70 L282 94 L254 92" fill="none" stroke="#1F5E99" strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" />
+          ) : (
+            <path d="M74 70 L58 94 L86 92" fill="none" stroke="#0F5E59" strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" />
+          )}
+        </svg>
+        <span className={`absolute left-1/2 top-0 z-10 -ml-9 flex h-[72px] w-[72px] items-center justify-center rounded-2xl bg-white text-ink shadow-lg ring-2 ${toDoctor ? 'ring-clinic-accent phone-to-right' : 'ring-teal phone-to-left'}`}>
+          <Icon name="mobile" size={52} />
         </span>
-        <figure className="flex flex-col items-center gap-2 text-clinic-ink">
-          <span className="flex h-28 w-28 items-center justify-center rounded-full bg-white shadow-card ring-2 ring-clinic-accent/40">
-            <Icon name="doctor" size={76} />
-          </span>
-          <figcaption className="text-sm font-bold">{t('doctor', lang)}</figcaption>
-        </figure>
+        <div className="flex items-end justify-between pt-24">
+          <figure className={`flex flex-col items-center gap-2 transition ${!toDoctor ? 'scale-105' : 'opacity-80'}`}>
+            <span className={`flex h-32 w-32 items-center justify-center rounded-full bg-white text-ink shadow-card ${!toDoctor ? 'ring-4 ring-teal' : 'ring-1 ring-line'}`}>
+              <Icon name="patient" size={84} />
+            </span>
+            <figcaption className="text-base font-bold">{t('patient', lang)}</figcaption>
+          </figure>
+          <figure className={`flex flex-col items-center gap-2 text-clinic-ink transition ${toDoctor ? 'scale-105' : 'opacity-80'}`}>
+            <span className={`flex h-32 w-32 items-center justify-center rounded-full bg-white shadow-card ${toDoctor ? 'ring-4 ring-clinic-accent' : 'ring-1 ring-clinic-line'}`}>
+              <Icon name="doctor" size={84} />
+            </span>
+            <figcaption className="text-base font-bold">{t('doctor', lang)}</figcaption>
+          </figure>
+        </div>
       </div>
-      <p className="text-center text-lg font-bold text-ink">{t(toDoctor ? 'toDoctor' : 'toPatient', lang)}</p>
+      <p className="mt-2 text-center text-xl font-bold text-ink">{t(toDoctor ? 'toDoctor' : 'toPatient', lang)}</p>
       <button
         type="button"
         onClick={() => {
           tap()
           onOpen()
         }}
-        className={`flex h-16 items-center gap-3 rounded-2xl px-8 text-lg font-bold text-white shadow-card active:scale-95 ${toDoctor ? 'bg-clinic-accent' : 'bg-teal'}`}
+        className={`flex h-16 items-center gap-3 rounded-2xl px-10 text-lg font-bold text-white shadow-card active:scale-95 ${toDoctor ? 'bg-clinic-accent' : 'bg-teal'}`}
       >
         {t('open', lang)} <ArrowRight size={26} />
       </button>
